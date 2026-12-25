@@ -83,6 +83,7 @@ server.on('upgrade', (req, socket) => {
     roomCode: null,
     state: null,
     lastChatAt: 0,
+    lastSeenAt: Date.now(),
     buf: Buffer.alloc(0),
   };
   clients.set(client.id, client);
@@ -162,6 +163,7 @@ server.on('upgrade', (req, socket) => {
 });
 
 function handleMsg(client, raw) {
+  client.lastSeenAt = Date.now();
   let msg;
   try {
     msg = JSON.parse(raw);
@@ -252,6 +254,29 @@ function handleMsg(client, raw) {
     broadcast(client.roomCode, { type: 'peer_chat', peerId: client.id, displayName: client.state.displayName, text, timestamp: now });
   }
 }
+
+setInterval(() => {
+  const now = Date.now();
+  for (const c of Array.from(clients.values())) {
+    if (now - c.lastSeenAt > 10_000) {
+      try {
+        c.socket.destroy();
+      } catch {
+        // ignore
+      }
+      clients.delete(c.id);
+      if (c.roomCode && rooms.has(c.roomCode)) {
+        const set = rooms.get(c.roomCode);
+        set.delete(c);
+        broadcast(c.roomCode, { type: 'peer_left', peerId: c.id });
+        if (set.size === 0) {
+          rooms.delete(c.roomCode);
+          roomMeta.delete(c.roomCode);
+        }
+      }
+    }
+  }
+}, 5000);
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Desktop Cat Companion Online Relay Server listening on port ${PORT}`);
