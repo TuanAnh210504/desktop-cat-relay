@@ -241,6 +241,18 @@ function handleMsg(client, raw) {
       species: msg.species || client.state.species,
       skin: msg.skin || client.state.skin,
       displayName: typeof msg.displayName === 'string' ? msg.displayName.slice(0, 18) : client.state.displayName,
+      bubbleText:
+        msg.bubbleText === null
+          ? null
+          : typeof msg.bubbleText === 'string'
+            ? msg.bubbleText.slice(0, 90)
+            : client.state.bubbleText,
+      isDragging: typeof msg.isDragging === 'boolean' ? msg.isDragging : client.state.isDragging,
+      isStunned: typeof msg.isStunned === 'boolean' ? msg.isStunned : client.state.isStunned,
+      feedPhase:
+        msg.feedPhase === 'none' || msg.feedPhase === 'eating' || msg.feedPhase === 'burp'
+          ? msg.feedPhase
+          : client.state.feedPhase,
     });
     broadcast(client.roomCode, { type: 'peer_state', peer: client.state }, client.id);
   } else if (msg.type === 'action') {
